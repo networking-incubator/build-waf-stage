@@ -78,8 +78,14 @@ spec:
   # images/operator/rpms.in.yaml for what to do when either changes.
   - name: prefetch-input
     value: '[{"type": "gomod", "path": "images/operator/go-mod-pin"}, {"type": "rpm", "path": "images/operator"}, {"type": "cargo", "path": "coraza-rs"}]'
-  # Produces the source container the release policy requires.
+  # Staging never releases, so the source container the release policy
+  # requires is not needed here.
   - name: build-source-image
+    value: "false"
+  # Staging only needs to prove the build completes - skip the compliance
+  # and security scan tasks (roxctl, SAST, clamav, cert preflight, RPM
+  # signature) that only matter for a releasing pipeline.
+  - name: skip-checks
     value: "true"
   pipelineRef:
     resolver: git

@@ -2,21 +2,21 @@ apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
   annotations:
-    build.appstudio.openshift.io/repo: https://github.com/networking-incubator/build-waf?rev={{revision}}
+    build.appstudio.openshift.io/repo: https://github.com/networking-incubator/build-waf-stage?rev={{revision}}
     build.appstudio.redhat.com/commit_sha: '{{revision}}'
     build.appstudio.redhat.com/pull_request_number: '{{pull_request_number}}'
     build.appstudio.redhat.com/target_branch: '{{target_branch}}'
     pipelinesascode.tekton.dev/cancel-in-progress: "true"
     pipelinesascode.tekton.dev/max-keep-runs: "3"
     pipelinesascode.tekton.dev/on-cel-expression: >-
-      event == "pull_request" && target_branch == "main" &&
-      ( "images/bundle-ci/***".pathChanged() ||
-      ".tekton/waf-operator-bundle-0-7-ci-***".pathChanged() )
+      event == "pull_request" && target_branch == "stage" &&
+      ( "images/bundle/***".pathChanged() ||
+      ".tekton/waf-operator-bundle-0-7-dev-***".pathChanged() )
   labels:
     appstudio.openshift.io/application: waf-0-7
-    appstudio.openshift.io/component: waf-operator-bundle-0-7-ci
+    appstudio.openshift.io/component: waf-operator-bundle-0-7-dev
     pipelines.appstudio.openshift.io/type: build
-  name: waf-operator-bundle-0-7-ci-on-pull-request
+  name: waf-operator-bundle-0-7-dev-on-pull-request
   namespace: waf-tenant
 spec:
   params:
@@ -25,16 +25,23 @@ spec:
   - name: revision
     value: '{{revision}}'
   - name: output-image
-    value: quay.io/redhat-user-workloads/waf-tenant/waf-0-7/waf-operator-bundle-ci:on-pr-{{revision}}
+    value: quay.io/redhat-user-workloads-stage/waf-tenant/waf-0-7/waf-operator-bundle-dev:on-pr-{{revision}}
   - name: image-expires-after
     value: 5d
   - name: dockerfile
-    value: images/bundle-ci/Containerfile
+    value: images/bundle/Containerfile
   # Keep in step with the push pipeline, or a hermetic failure first appears
   # after merge instead of on the pull request.
   - name: hermetic
     value: "true"
+  # Staging never releases, so the source container the release policy
+  # requires is not needed here.
   - name: build-source-image
+    value: "false"
+  # Staging only needs to prove the build completes - skip the compliance
+  # and security scan tasks (roxctl, SAST, clamav, cert preflight, RPM
+  # signature) that only matter for a releasing pipeline.
+  - name: skip-checks
     value: "true"
   pipelineRef:
     resolver: git
@@ -46,7 +53,7 @@ spec:
     - name: pathInRepo
       value: .tekton/pipelines/docker-build-oci-ta.yaml
   taskRunTemplate:
-    serviceAccountName: build-pipeline-waf-operator-bundle-0-7-ci
+    serviceAccountName: build-pipeline-waf-operator-bundle-0-7-dev
   workspaces:
   - name: git-auth
     secret:
